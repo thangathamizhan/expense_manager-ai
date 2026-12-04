@@ -10,13 +10,13 @@ function AuthShell({ title, description, children, footer }) {
   return (
     <main className="flex min-h-screen bg-[#f7f8fc]">
       <section className="hidden flex-1 flex-col justify-between overflow-hidden bg-[#10152e] p-12 text-white lg:flex">
-        <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-400 to-violet-500"><Wallet className="h-5 w-5" /></div><span className="font-bold tracking-wide">pennywise</span></div>
+        <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-400 to-violet-500"><Wallet className="h-5 w-5" /></div><span className="font-bold tracking-wide">Jarvis</span></div>
         <div className="relative max-w-xl"><div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-indigo-500/15 blur-3xl" /><p className="relative mb-4 text-xs font-bold uppercase tracking-[0.2em] text-indigo-300">A clearer view of your money</p><h2 className="relative text-5xl font-bold leading-[1.13] tracking-tight">Spend with clarity.<br /><span className="text-indigo-300">Save with purpose.</span></h2><p className="relative mt-6 max-w-md text-base leading-7 text-slate-400">One calm place to understand your spending, make better decisions, and stay in control.</p></div>
         <p className="text-xs text-slate-500">Personal finance, made thoughtful.</p>
       </section>
       <section className="flex flex-1 items-center justify-center px-5 py-12">
         <div className="w-full max-w-[420px]">
-          <div className="mb-9 lg:hidden"><div className="mb-8 flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-white"><Wallet className="h-5 w-5" /></div><span className="font-bold text-slate-900">pennywise</span></div></div>
+          <div className="mb-9 lg:hidden"><div className="mb-8 flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-white"><Wallet className="h-5 w-5" /></div><span className="font-bold text-slate-900">Jarvis</span></div></div>
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-indigo-600">Expense studio</p><h1 className="text-3xl font-bold tracking-tight text-slate-900">{title}</h1><p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>
           <div className="mt-8">{children}</div>
           <div className="mt-7 border-t border-slate-200 pt-6 text-center text-sm text-slate-500">{footer}</div>

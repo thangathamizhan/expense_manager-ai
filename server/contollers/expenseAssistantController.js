@@ -37,6 +37,7 @@ export const askExpenseQuestion = async (req, res) => {
     const allowedIntents = [
       "total_spending",
       "category_spending",
+      "category_breakdown",
       "merchant_spending",
       "top_merchants",
       "expense_count",
@@ -53,6 +54,7 @@ export const askExpenseQuestion = async (req, res) => {
     ];
 
     if (
+      !filters ||
       !allowedIntents.includes(filters.intent) ||
       !allowedPeriods.includes(filters.period)
     ) {
@@ -68,29 +70,28 @@ export const askExpenseQuestion = async (req, res) => {
       filters
     );
 
-   // Step 5: Generate a natural-language answer using Gemini
-const aiResponse = await generateExpenseAnswer(
-  question.trim(),
-  filters,
-  result
-);
+    // Step 5: Generate a natural-language answer using Gemini
+    const aiResponse = await generateExpenseAnswer(
+      question.trim(),
+      filters,
+      result
+    );
 
-// Step 6: Return the final response
-// Step 6: Return the complete AI response
-return res.status(200).json({
-  success: true,
-  message: "Expense question answered successfully",
-  data: {
-    question: question.trim(),
-    filters,
-    result,
-    aiInsights: {
-      answer: aiResponse.answer,
-      observation: aiResponse.observation,
-      suggestion: aiResponse.suggestion
-    }
-  }
-});
+    // Step 6: Return the complete AI response
+    return res.status(200).json({
+      success: true,
+      message: "Expense question answered successfully",
+      data: {
+        question: question.trim(),
+        filters,
+        result,
+        aiInsights: {
+          answer: aiResponse.answer,
+          observation: aiResponse.observation,
+          suggestion: aiResponse.suggestion
+        }
+      }
+    });
 
   } catch (error) {
     console.error("Expense Assistant Error:", error);

@@ -12,6 +12,7 @@ import {
   updateExpense,
   deleteExpense,
   getSummary,
+  getPaymentMethods,
 } from "../contollers/expenseController.js";
 import { authenticateToken } from "../middleware/auth.js";
 
@@ -22,6 +23,7 @@ router.use(authenticateToken);
 // LATER: router.use(auth)  <- add JWT middleware here
 
 router.get("/summary", getSummary); // keep this before "/:id"
+router.get("/payment-methods", getPaymentMethods);
 router.get("/", validate(expenseQuerySchema, "query"), getExpenses);
 router.post("/", validate(expenseSchema), createExpense);
 router.get("/:id", validateObjectId, getExpenseById);

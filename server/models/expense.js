@@ -1,7 +1,20 @@
 import mongoose from "mongoose";
 import { DEFAULT_CATEGORY}  from "../constants/categories.js";
 
-export const PAYMENT_METHODS = ["Cash", "UPI", "Card", "NetBanking", "Other"];
+export const SMART_ADD_PAYMENT_METHODS = [
+  "Cash",
+  "UPI",
+  "Credit Card",
+  "Debit Card",
+  "Net Banking",
+];
+
+export const PAYMENT_METHODS = [
+  ...SMART_ADD_PAYMENT_METHODS,
+  "Card",
+  "NetBanking",
+  "Other",
+];
 
 const expenseSchema = new mongoose.Schema(
   {

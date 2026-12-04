@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createExpense, getCategories, updateExpense } from "../api/expenses";
+import { createExpense, getCategories, getPaymentMethods, updateExpense } from "../api/expenses";
 import { errorMessage, dateInputValue } from "../utils/format";
 import { Button, Field, Notice } from "./ui";
 
@@ -17,15 +17,18 @@ export default function ExpenseForm({ initialValues, expenseId, onSaved, submitL
   const navigate = useNavigate();
   const [values, setValues] = useState(() => ({ ...blank, ...initialValues, date: dateInputValue(initialValues?.date || new Date()) }));
   const [categories, setCategories] = useState([]);
+  const [paymentMethods, setPaymentMethods] = useState([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
-    getCategories().then(({ data }) => {
-      if (active) setCategories(Array.isArray(data.data) ? data.data : []);
+    Promise.all([getCategories(), getPaymentMethods()]).then(([categoryResponse, paymentResponse]) => {
+      if (!active) return;
+      setCategories(Array.isArray(categoryResponse.data.data) ? categoryResponse.data.data : []);
+      setPaymentMethods(Array.isArray(paymentResponse.data.data) ? paymentResponse.data.data : []);
     }).catch((requestError) => {
-      if (active) setError(errorMessage(requestError, "Could not load category suggestions."));
+      if (active) setError(errorMessage(requestError, "Could not load expense form options."));
     });
     return () => { active = false; };
   }, []);
@@ -39,12 +42,14 @@ export default function ExpenseForm({ initialValues, expenseId, onSaved, submitL
     if (!Number.isFinite(amount) || amount <= 0) return setError("Enter an amount greater than zero.");
     if (!values.category.trim()) return setError("Category is required.");
     if (!values.date) return setError("Date is required.");
+    const { paymentMethod, ...expenseValues } = values;
     const payload = {
-      ...values,
+      ...expenseValues,
       amount,
       category: values.category.trim(),
       merchant: values.merchant.trim(),
       description: values.description.trim(),
+      ...(paymentMethod ? { paymentMethod } : {}),
       ...(aiSourceText ? { createdBy: "ai", aiSourceText: aiSourceText.slice(0, 300) } : {}),
     };
     setSaving(true);
@@ -67,7 +72,7 @@ export default function ExpenseForm({ initialValues, expenseId, onSaved, submitL
         <datalist id="expense-category-options">{categories.map((category) => <option key={category} value={category} />)}</datalist>
         <Field label="Merchant" name="merchant" maxLength="100" value={values.merchant} onChange={change} placeholder="e.g. Haldiram" />
         <Field label="Date" name="date" type="date" required value={values.date} onChange={change} />
-        <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-700">Payment method</span><select name="paymentMethod" value={values.paymentMethod} onChange={change} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">{["Cash", "UPI", "Card", "NetBanking", "Other"].map((method) => <option key={method}>{method}</option>)}</select></label>
+        <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-700">Payment method</span><select name="paymentMethod" value={values.paymentMethod || ""} onChange={change} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"><option value="">Select payment method</option>{paymentMethods.map((method) => <option key={method} value={method}>{method}</option>)}</select></label>
         <Field label="Description" name="description" as="textarea" maxLength="300" value={values.description} onChange={change} placeholder="Add a note about this expense" className="sm:col-span-2" />
       </div>
       <div className="flex flex-wrap gap-3"><Button type="submit" disabled={saving}>{saving ? "Saving…" : submitLabel}</Button><Button type="button" variant="secondary" onClick={() => navigate("/expenses")} disabled={saving}>Cancel</Button></div>

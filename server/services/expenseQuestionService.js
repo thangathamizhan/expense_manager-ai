@@ -18,7 +18,9 @@ const getDateRange = (period) => {
   const startOfWeek = new Date(today);
   const day = startOfWeek.getUTCDay();
   const daysFromMonday = (day + 6) % 7;
-  startOfWeek.setUTCDate(startOfWeek.getUTCDate() - daysFromMonday);
+  startOfWeek.setUTCDate(
+    startOfWeek.getUTCDate() - daysFromMonday
+  );
 
   const startOfMonth = new Date(Date.UTC(
     now.getUTCFullYear(),
@@ -56,7 +58,10 @@ const getDateRange = (period) => {
       };
 
     case "previous_month":
-      return { $gte: startOfPreviousMonth, $lt: startOfMonth };
+      return {
+        $gte: startOfPreviousMonth,
+        $lt: startOfMonth
+      };
 
     case "this_year":
       return {
@@ -80,18 +85,28 @@ export const getExpenseAnswerData = async (userId, filters) => {
     userId: new mongoose.Types.ObjectId(userId)
   };
 
-  // Apply category filter
-  if (filters.category) {
+  // Apply category filter unless all categories are requested
+  if (filters.category && filters.intent !== "category_breakdown") {
+    const escapedCategory = filters.category.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      "\\$&"
+    );
+
     match.category = {
-      $regex: `^${filters.category.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+      $regex: `^${escapedCategory}$`,
       $options: "i"
     };
   }
 
   // Apply merchant filter
   if (filters.merchant) {
+    const escapedMerchant = filters.merchant.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      "\\$&"
+    );
+
     match.merchant = {
-      $regex: `^${filters.merchant.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+      $regex: `^${escapedMerchant}$`,
       $options: "i"
     };
   }
@@ -101,6 +116,65 @@ export const getExpenseAnswerData = async (userId, filters) => {
 
   if (dateRange) {
     match.date = dateRange;
+  }
+
+  // Calculate category-wise spending
+  if (filters.intent === "category_breakdown") {
+    const [summaryResult, categoryResults] = await Promise.all([
+      Expense.aggregate([
+        { $match: match },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: "$amount" },
+            count: { $sum: 1 }
+          }
+        }
+      ]),
+
+      Expense.aggregate([
+        { $match: match },
+        {
+          $group: {
+            _id: {
+              $cond: [
+                {
+                  $eq: [
+                    { $ifNull: ["$category", ""] },
+                    ""
+                  ]
+                },
+                "Uncategorized",
+                "$category"
+              ]
+            },
+            total: { $sum: "$amount" },
+            count: { $sum: 1 }
+          }
+        },
+        { $sort: { total: -1 } },
+        {
+          $project: {
+            _id: 0,
+            category: "$_id",
+            total: 1,
+            count: 1
+          }
+        }
+      ])
+    ]);
+
+    const total = summaryResult[0]?.total || 0;
+    const count = summaryResult[0]?.count || 0;
+
+    return {
+      total,
+      count,
+      categories: categoryResults,
+      highestCategory: categoryResults.length > 0
+        ? categoryResults[0]
+        : null
+    };
   }
 
   // Calculate total spending and transaction count

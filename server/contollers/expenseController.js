@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import Expense from "../models/expense.js";
+import Expense, { PAYMENT_METHODS } from "../models/expense.js";
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -10,6 +10,11 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ownerFilter = (req) => ({
   userId: req.user.id
 });
+
+// GET /api/expenses/payment-methods
+export const getPaymentMethods = (req, res) => {
+  res.json({ success: true, data: PAYMENT_METHODS });
+};
 
 // POST /api/expenses
 export const createExpense = async (req, res, next) => {

@@ -4,6 +4,7 @@ import { smartAddExpense } from "../services/aiService.js";
 import {
   understandExpenseQuestion
 } from "../services/aiService.js";
+import { isRetryableError } from "../utils/aiRetry.js";
 
 export const smartAdd = async (req, res) => {
   try {
@@ -34,9 +35,12 @@ export const smartAdd = async (req, res) => {
   } catch (error) {
     console.error("Smart Add Error:", error);
 
-    return res.status(500).json({
+    const temporarilyUnavailable = isRetryableError(error);
+    return res.status(temporarilyUnavailable ? 503 : 500).json({
       success: false,
-      message: error.message || "Unable to process expense using AI."
+      message: temporarilyUnavailable
+        ? "The AI service is temporarily unavailable. Please try again shortly."
+        : "Unable to process expense using AI."
     });
   }
 };

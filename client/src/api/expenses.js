@@ -7,3 +7,4 @@ export const createExpense = (payload) => api.post("/expenses", payload);
 export const updateExpense = (id, payload) => api.put(`/expenses/${id}`, payload);
 export const deleteExpense = (id) => api.delete(`/expenses/${id}`);
 export const getCategories = () => api.get("/categories");
+export const getPaymentMethods = () => api.get("/expenses/payment-methods");
