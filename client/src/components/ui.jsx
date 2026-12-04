@@ -62,6 +62,191 @@ export function Loading({ label = "Loading…" }) {
   return <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin text-indigo-600" />{label}</div>;
 }
 
+export function Skeleton({ className = "", ...props }) {
+  return <div {...props} aria-hidden="true" className={`animate-pulse rounded-lg bg-slate-200/80 ${className}`} />;
+}
+
+export function SkeletonCard({ className = "" }) {
+  return (
+    <Card className={className}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <Skeleton className="h-4 w-28 max-w-full" />
+          <Skeleton className="mt-4 h-7 w-36 max-w-full" />
+          <Skeleton className="mt-3 h-3 w-44 max-w-full" />
+        </div>
+        <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+      </div>
+    </Card>
+  );
+}
+
+export function SkeletonChart({ variant = "bar", className = "" }) {
+  return (
+    <Card className={className}>
+      <Skeleton className="h-5 w-40 max-w-full" />
+      <Skeleton className="mt-2 h-3 w-56 max-w-full" />
+      {variant === "pie" ? (
+        <div className="mt-6 flex flex-col items-center">
+          <Skeleton className="h-36 w-36 rounded-full" />
+          <div className="mt-5 w-full space-y-3">
+            {[0, 1, 2, 3].map((item) => (
+              <div key={item} className="flex items-center justify-between gap-4">
+                <Skeleton className="h-3 w-28 max-w-[55%]" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="mt-6 flex h-[240px] items-end justify-around gap-3 border-b border-slate-100 px-2 sm:h-[270px]">
+          {[45, 70, 52, 88, 63, 76].map((height, item) => (
+            <Skeleton key={item} className="w-7 max-w-[12%] rounded-t-md sm:w-10" style={{ height: `${height}%` }} />
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export function InsightsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading spending insights">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex-1">
+          <Skeleton className="mb-3 h-3 w-36" />
+          <Skeleton className="h-9 w-64 max-w-full" />
+          <Skeleton className="mt-3 h-4 w-full max-w-2xl" />
+        </div>
+        <Skeleton className="h-10 w-40" />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <SkeletonCard />
+        <SkeletonCard />
+      </div>
+      <Card className="mt-5">
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="mt-5 h-4 w-full" />
+        <Skeleton className="mt-2 h-4 w-5/6 max-w-full" />
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl bg-slate-50 p-4"><Skeleton className="h-3 w-28" /><Skeleton className="mt-3 h-4 w-full" /><Skeleton className="mt-2 h-4 w-4/5 max-w-full" /></div>
+          <div className="rounded-xl bg-slate-50 p-4"><Skeleton className="h-3 w-28" /><Skeleton className="mt-3 h-4 w-full" /></div>
+        </div>
+      </Card>
+      <div className="mt-5 grid gap-5 xl:grid-cols-2">
+        {[0, 1].map((panel) => (
+          <Card key={panel}>
+            <Skeleton className="mb-5 h-5 w-44" />
+            {[0, 1, 2, 3].map((item) => (
+              <div key={item} className="mb-5 last:mb-0">
+                <div className="mb-2 flex justify-between gap-4"><Skeleton className="h-4 w-28" /><Skeleton className="h-4 w-20" /></div>
+                <Skeleton className="h-2 w-full" />
+              </div>
+            ))}
+          </Card>
+        ))}
+      </div>
+      <div className="mt-5 grid gap-5 xl:grid-cols-2">
+        {[0, 1].map((panel) => (
+          <Card key={panel}>
+            <Skeleton className="mb-5 h-5 w-36" />
+            {[0, 1, 2].map((item) => <Skeleton key={item} className="mb-4 h-4 w-full last:mb-0" />)}
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DashboardSkeleton() {
+  return (
+    <div role="status" aria-label="Loading dashboard">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex-1">
+          <Skeleton className="mb-3 h-3 w-32" />
+          <Skeleton className="h-9 w-64 max-w-full" />
+          <Skeleton className="mt-3 h-4 w-full max-w-2xl" />
+        </div>
+        <Skeleton className="h-10 w-36" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((item) => <SkeletonCard key={item} />)}
+      </div>
+      <div className="mt-6 grid gap-5 xl:grid-cols-[1.55fr_1fr]">
+        <SkeletonChart />
+        <SkeletonChart variant="pie" />
+      </div>
+      <Card className="mt-6 overflow-hidden !p-0">
+        <div className="border-b border-slate-100 px-5 py-5 sm:px-6">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="mt-2 h-3 w-52" />
+        </div>
+        {[0, 1, 2, 3, 4].map((item) => (
+          <div key={item} className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 last:border-b-0 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+              <div className="min-w-0 flex-1"><Skeleton className="h-4 w-40 max-w-full" /><Skeleton className="mt-2 h-3 w-52 max-w-full" /></div>
+            </div>
+            <Skeleton className="h-4 w-20 shrink-0" />
+          </div>
+        ))}
+      </Card>
+    </div>
+  );
+}
+
+export function ExpensesSkeleton() {
+  return (
+    <div role="status" aria-label="Loading expenses">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex-1">
+          <Skeleton className="mb-3 h-3 w-32" />
+          <Skeleton className="h-9 w-56 max-w-full" />
+          <Skeleton className="mt-3 h-4 w-full max-w-2xl" />
+        </div>
+        <Skeleton className="h-10 w-36" />
+      </div>
+      <Card className="mb-5">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_1fr_auto]">
+          <Skeleton className="h-[66px] w-full" />
+          <Skeleton className="h-[66px] w-full" />
+          <Skeleton className="h-[66px] w-full" />
+          <Skeleton className="h-[66px] w-full" />
+          <Skeleton className="h-10 w-28 self-end" />
+        </div>
+      </Card>
+      <Card className="!p-0">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
+          <div><Skeleton className="h-5 w-32" /><Skeleton className="mt-2 h-3 w-40" /></div>
+          <Skeleton className="h-6 w-24" />
+        </div>
+        <div className="hidden overflow-hidden sm:block">
+          <div className="flex gap-4 border-b border-slate-100 px-6 py-3">
+            {[0, 1, 2, 3, 4, 5].map((item) => <Skeleton key={item} className="h-3 flex-1" />)}
+          </div>
+          {[0, 1, 2, 3, 4, 5].map((item) => (
+            <div key={item} className="flex items-center gap-4 border-b border-slate-100 px-6 py-5 last:border-b-0">
+              {[0, 1, 2, 3, 4, 5].map((cell) => <Skeleton key={cell} className={`h-4 ${cell === 0 ? "w-40 flex-[2]" : "flex-1"}`} />)}
+            </div>
+          ))}
+        </div>
+        <div className="divide-y divide-slate-100 sm:hidden">
+          {[0, 1, 2, 3, 4].map((item) => (
+            <div key={item} className="flex items-start justify-between gap-3 p-4">
+              <div className="min-w-0 flex-1"><Skeleton className="h-4 w-40 max-w-full" /><Skeleton className="mt-2 h-3 w-32" /><Skeleton className="mt-2 h-3 w-24" /></div>
+              <Skeleton className="h-4 w-20 shrink-0" />
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center justify-between border-t border-slate-100 px-5 py-4 sm:px-6">
+          <Skeleton className="h-3 w-40 max-w-[45%]" />
+          <div className="flex gap-2"><Skeleton className="h-9 w-24" /><Skeleton className="h-9 w-20" /></div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 export function Notice({ children, tone = "error", onDismiss }) {
   if (!children) return null;
   const toneClass = tone === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800";

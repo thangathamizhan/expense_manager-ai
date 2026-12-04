@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowDownRight, ArrowUpRight, ArrowRight, CalendarDays, CirclePlus, ReceiptText, Sparkles, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getExpenseSummary, getExpenses } from "../api/expenses";
-import { Amount, Card, EmptyState, Loading, Notice, PageHeading } from "../components/ui";
+import { Amount, Card, DashboardSkeleton, EmptyState, Notice, PageHeading } from "../components/ui";
 import { errorMessage, formatDate } from "../utils/format";
 
 const colors = ["#6366f1", "#14b8a6", "#f59e0b", "#a78bfa", "#fb7185", "#38bdf8", "#84cc16", "#f97316"];
@@ -54,7 +54,7 @@ export default function Dashboard() {
     label: new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${item.month}-01T00:00:00Z`)),
   })), [summary]);
 
-  if (loading) return <Loading label="Preparing your dashboard…" />;
+  if (loading) return <DashboardSkeleton />;
 
   return (
     <>

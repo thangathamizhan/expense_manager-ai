@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, LoaderCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { deleteExpense, getCategories, getExpense, getExpenses } from "../api/expenses";
-import { Button, Card, EmptyState, Field, Loading, Modal, Notice, PageHeading } from "../components/ui";
+import { Button, Card, EmptyState, ExpensesSkeleton, Field, Loading, Modal, Notice, PageHeading } from "../components/ui";
 import { errorMessage, formatDate, formatRupees } from "../utils/format";
 
 const INITIAL_FILTERS = { search: "", category: "", from: "", to: "" };
@@ -27,6 +27,7 @@ export default function ExpensesPage() {
   const [records, setRecords] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0, limit: 10 });
   const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(() => location.state?.notice || "");
   const [detail, setDetail] = useState(null);
@@ -78,7 +79,10 @@ export default function ExpensesPage() {
         }
       })
       .finally(() => {
-        if (active && currentRequestId === requestId.current) setLoading(false);
+        if (active && currentRequestId === requestId.current) {
+          setLoading(false);
+          setInitialLoading(false);
+        }
       });
     return () => { active = false; };
   }, []);
@@ -180,6 +184,8 @@ export default function ExpensesPage() {
     if (!deleteInProgress.current) setPendingDelete(null);
   };
 
+  if (initialLoading) return <ExpensesSkeleton />;
+
   return (
     <>
       <PageHeading eyebrow="Your records" title="All expenses" description="Search, filter, and manage every transaction in one place." action={<Link to="/add-expense" className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700"><Plus className="h-4 w-4" />Add expense</Link>} />
@@ -194,8 +200,8 @@ export default function ExpensesPage() {
         </form>
       </Card>
       <Card className="!p-0">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6"><div><h2 className="font-bold text-slate-900">Transactions</h2><p className="mt-1 text-xs text-slate-500">{pagination.total.toLocaleString("en-IN")} matching records</p></div><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">Page {pagination.page} of {Math.max(pagination.totalPages, 1)}</span></div>
-        {loading ? <Loading label="Loading transactions…" /> : records.length ? <>
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6"><div><h2 className="font-bold text-slate-900">Transactions</h2><p className="mt-1 text-xs text-slate-500">{pagination.total.toLocaleString("en-IN")} matching records</p></div><div className="flex items-center gap-3"><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">Page {pagination.page} of {Math.max(pagination.totalPages, 1)}</span>{loading && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-slate-500"><LoaderCircle className="h-3.5 w-3.5 animate-spin text-indigo-600" />Updating</span>}</div></div>
+        {loading && !records.length ? <Loading label="Updating transactions…" /> : records.length ? <>
           <div className="hidden overflow-x-auto sm:block"><table className="w-full text-left"><thead><tr className="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-400"><th className="px-6 py-3 font-semibold">Transaction</th><th className="px-4 py-3 font-semibold">Category</th><th className="px-4 py-3 font-semibold">Date</th><th className="px-4 py-3 font-semibold">Payment method</th><th className="px-4 py-3 text-right font-semibold">Amount</th><th className="px-5 py-3 text-right font-semibold">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{records.map((expense) => <tr key={expense._id} className="group hover:bg-slate-50/70"><td className="px-6 py-4"><p className="max-w-[240px] truncate text-sm font-semibold text-slate-800">{expense.merchant || expense.description || expense.category}</p><p className="mt-1 max-w-[240px] truncate text-xs text-slate-400">{expense.description || "—"}</p></td><td className="px-4 py-4"><span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700">{expense.category}</span></td><td className="px-4 py-4 text-sm text-slate-500">{formatDate(expense.date)}</td><td className="px-4 py-4 text-sm text-slate-500">{expense.paymentMethod || "Other"}</td><td className="px-4 py-4 text-right text-sm font-bold text-slate-900">{formatRupees(expense.amount)}</td><td className="px-5 py-4"><div className="flex justify-end gap-1"><button title="View details" onClick={() => showDetail(expense._id)} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"><Eye className="h-4 w-4" /></button><Link title="Edit expense" to={`/expenses/${expense._id}/edit`} className="rounded-lg p-2 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"><Pencil className="h-4 w-4" /></Link><button title="Delete expense" onClick={() => setPendingDelete(expense)} className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody></table></div>
           <div className="divide-y divide-slate-100 sm:hidden">{records.map((expense) => <article key={expense._id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{expense.merchant || expense.description || expense.category}</p><p className="mt-1 text-xs text-slate-500">{expense.category} · {formatDate(expense.date)}</p><p className="mt-1 text-xs text-slate-500">{expense.paymentMethod || "Other"}</p></div><p className="shrink-0 text-sm font-bold text-slate-900">{formatRupees(expense.amount)}</p></div><div className="mt-3 flex justify-end gap-1"><button aria-label="View details" onClick={() => showDetail(expense._id)} className="rounded-lg p-2 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600"><Eye className="h-4 w-4" /></button><Link aria-label="Edit expense" to={`/expenses/${expense._id}/edit`} className="rounded-lg p-2 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600"><Pencil className="h-4 w-4" /></Link><button aria-label="Delete expense" onClick={() => setPendingDelete(expense)} className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button></div></article>)}</div>
           <div className="flex items-center justify-between border-t border-slate-100 px-5 py-4 sm:px-6"><p className="text-xs text-slate-500">Showing {Math.min((pagination.page - 1) * pagination.limit + 1, pagination.total)}–{Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total}</p><div className="flex gap-2"><Button variant="secondary" className="!min-h-9 !px-3 !py-1.5" disabled={pagination.page <= 1} onClick={() => load(pagination.page - 1, filters)}><ChevronLeft className="h-4 w-4" />Previous</Button><Button variant="secondary" className="!min-h-9 !px-3 !py-1.5" disabled={pagination.page >= pagination.totalPages} onClick={() => load(pagination.page + 1, filters)}>Next<ChevronRight className="h-4 w-4" /></Button></div></div>

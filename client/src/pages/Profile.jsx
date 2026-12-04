@@ -1,14 +1,16 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarDays, LogOut, Mail, ShieldCheck, UserRound } from "lucide-react";
-import { Button, Card, PageHeading } from "../components/ui";
+import { Button, Card, Modal, PageHeading } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { formatDate } from "../utils/format";
 
 export default function Profile() {
+  const [logoutConfirmationOpen, setLogoutConfirmationOpen] = useState(false);
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
 
-  const logout = () => {
+  const confirmLogout = () => {
     signOut();
     navigate("/login", { replace: true });
   };
@@ -27,9 +29,18 @@ export default function Profile() {
         </Card>
         <div className="space-y-5">
           <Card className="bg-gradient-to-br from-indigo-600 to-violet-600 text-white"><div className="mb-4 inline-flex rounded-xl bg-white/15 p-2.5"><ShieldCheck className="h-5 w-5" /></div><h2 className="font-bold">Your data stays yours</h2><p className="mt-2 text-sm leading-6 text-indigo-100">Your account is authenticated with a secure session token. Expense records are associated with your account.</p></Card>
-          <Card><h2 className="font-bold text-slate-900">Session</h2><p className="mt-2 text-sm leading-6 text-slate-500">Sign out when you’re finished using this device.</p><Button variant="secondary" className="mt-4" onClick={logout}><LogOut className="h-4 w-4" />Log out</Button></Card>
+          <Card><h2 className="font-bold text-slate-900">Session</h2><p className="mt-2 text-sm leading-6 text-slate-500">Sign out when you’re finished using this device.</p><Button variant="secondary" className="mt-4" onClick={() => setLogoutConfirmationOpen(true)}><LogOut className="h-4 w-4" />Log out</Button></Card>
         </div> 
       </div>
+      {logoutConfirmationOpen && (
+        <Modal title="Confirm Logout" onClose={() => setLogoutConfirmationOpen(false)}>
+          <p className="mb-6 text-sm leading-6 text-slate-600">Are you sure you want to log out of your account?</p>
+          <div className="flex justify-end gap-3">
+            <Button type="button" variant="secondary" onClick={() => setLogoutConfirmationOpen(false)}>Cancel</Button>
+            <Button type="button" variant="danger" onClick={confirmLogout}>Yes, Logout</Button>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }

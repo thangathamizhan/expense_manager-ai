@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Lightbulb, Sparkles, Store, Tags, TrendingUp } from "lucide-react";
 import { getSpendingInsights } from "../api/ai";
-import { Amount, Card, EmptyState, Loading, Notice, PageHeading } from "../components/ui";
+import { Amount, Card, EmptyState, InsightsSkeleton, Notice, PageHeading } from "../components/ui";
 import { errorMessage } from "../utils/format";
 
 export default function Insights() {
@@ -20,11 +20,13 @@ export default function Insights() {
   const spending = data?.spendingData;
   const insights = data?.insights;
 
+  if (loading && !data) return <InsightsSkeleton />;
+
   return (
     <>
-      <PageHeading eyebrow="Personalized with AI" title="Spending insights" description="A data-backed look at your spending patterns, with practical ideas to help you stay intentional." action={<button onClick={() => { setLoading(true); setError(""); getSpendingInsights().then(({ data: response }) => setData(response.data)).catch((requestError) => setError(errorMessage(requestError))).finally(() => setLoading(false)); }} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Sparkles className="h-4 w-4 text-indigo-600" />Refresh analysis</button>} />
+      <PageHeading eyebrow="Personalized with AI" title="Spending insights" description="A data-backed look at your spending patterns, with practical ideas to help you stay intentional." action={<button disabled={loading} onClick={() => { setLoading(true); setError(""); getSpendingInsights().then(({ data: response }) => setData(response.data)).catch((requestError) => setError(errorMessage(requestError))).finally(() => setLoading(false)); }} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"><Sparkles className={`h-4 w-4 text-indigo-600 ${loading ? "animate-spin" : ""}`} />{loading ? "Refreshing…" : "Refresh analysis"}</button>} />
       {error && <div className="mb-5"><Notice>{error}</Notice></div>}
-      {loading ? <Loading label="Analyzing your spending…" /> : spending && insights ? <>
+      {spending && insights ? <>
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="bg-gradient-to-br from-indigo-600 to-violet-600 text-white !border-0"><div className="flex items-start justify-between"><div><p className="text-sm font-medium text-indigo-100">Current month</p><p className="mt-3 text-3xl font-bold"><Amount value={spending.currentMonth.total} /></p><p className="mt-2 text-xs text-indigo-100">{spending.currentMonth.count} transactions</p></div><div className="rounded-xl bg-white/15 p-2.5"><TrendingUp className="h-5 w-5" /></div></div></Card>
           <Card><div className="flex items-start justify-between"><div><p className="text-sm font-medium text-slate-500">Previous month</p><p className="mt-3 text-3xl font-bold text-slate-900"><Amount value={spending.previousMonth.total} /></p><p className="mt-2 text-xs text-slate-500">{spending.previousMonth.count} transactions</p></div><div className="rounded-xl bg-teal-50 p-2.5 text-teal-600"><ArrowDownRight className="h-5 w-5" /></div></div></Card>
