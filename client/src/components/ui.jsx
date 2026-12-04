@@ -249,7 +249,11 @@ export function ExpensesSkeleton() {
 
 export function Notice({ children, tone = "error", onDismiss }) {
   if (!children) return null;
-  const toneClass = tone === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800";
+  const toneClass = tone === "success"
+    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+    : tone === "info"
+      ? "border-indigo-200 bg-indigo-50 text-indigo-800"
+      : "border-rose-200 bg-rose-50 text-rose-800";
   return <div role="status" className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${toneClass}`}><span>{children}</span>{onDismiss && <button aria-label="Dismiss message" onClick={onDismiss}><X className="h-4 w-4" /></button>}</div>;
 }
 

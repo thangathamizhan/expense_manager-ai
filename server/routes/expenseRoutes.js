@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { validate, validateObjectId } from "../middleware/validate.js";
+import { validate, validateExpenseDate, validateObjectId } from "../middleware/validate.js";
 import {
   expenseSchema,
   expenseUpdateSchema,
@@ -25,9 +25,9 @@ router.use(authenticateToken);
 router.get("/summary", getSummary); // keep this before "/:id"
 router.get("/payment-methods", getPaymentMethods);
 router.get("/", validate(expenseQuerySchema, "query"), getExpenses);
-router.post("/", validate(expenseSchema), createExpense);
+router.post("/", validate(expenseSchema), validateExpenseDate, createExpense);
 router.get("/:id", validateObjectId, getExpenseById);
-router.put("/:id", validateObjectId, validate(expenseUpdateSchema), updateExpense);
+router.put("/:id", validateObjectId, validate(expenseUpdateSchema), validateExpenseDate, updateExpense);
 router.delete("/:id", validateObjectId, deleteExpense);
 
 export default router;

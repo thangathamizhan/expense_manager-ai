@@ -13,6 +13,16 @@ export const dateInputValue = (value = new Date()) => {
   return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
 };
 
+export const FUTURE_DATE_ERROR_TYPE = "FUTURE_DATE_NOT_ALLOWED";
+export const FUTURE_DATE_MESSAGE = "Oops! 😊 You can't save an expense for a future date. Please select today or an earlier date to continue.";
+
+export const todayDateValue = () => new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date());
+
 export const formatDate = (value) => {
   if (!value) return "—";
   const date = new Date(value);
@@ -22,4 +32,6 @@ export const formatDate = (value) => {
 };
 
 export const errorMessage = (error, fallback = "Something went wrong. Please try again.") =>
-  error.response?.data?.message || error.message || fallback;
+  error.response?.data?.errorType === FUTURE_DATE_ERROR_TYPE
+    ? FUTURE_DATE_MESSAGE
+    : error.response?.data?.message || error.message || fallback;
