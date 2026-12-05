@@ -10,7 +10,14 @@ import aiRoutes from "./routes/aiRoute.js";
 
 const app = express();
 
-app.use(cors())
+app.use(cors({
+  exposedHeaders: [
+    "Retry-After",
+    "RateLimit-Limit",
+    "RateLimit-Remaining",
+    "RateLimit-Reset"
+  ]
+}))
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

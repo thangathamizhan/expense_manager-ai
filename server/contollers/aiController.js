@@ -70,9 +70,12 @@ export const testExpenseQuestion = async (req, res) => {
   } catch (error) {
     console.error("Expense Question Error:", error);
 
-    return res.status(500).json({
+    const status = isRetryableError(error) ? 503 : 500;
+    return res.status(status).json({
       success: false,
-      message: "Unable to understand the expense question."
+      message: status === 503
+        ? "The AI expense classifier is temporarily unavailable. Please try again shortly."
+        : "Unable to understand the expense question."
     });
   }
 };

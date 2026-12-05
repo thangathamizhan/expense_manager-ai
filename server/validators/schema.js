@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PAYMENT_METHODS } from "../models/expense.js";
-import { CATEGORY_SUGGESTIONS } from "../constants/categories.js";
+import { CATEGORY_SUGGESTIONS, TRANSPORT_SUBCATEGORIES } from "../constants/categories.js";
 
 // ---------- Auth ----------
 export const registerSchema = z.object({
@@ -40,6 +40,10 @@ const categoryField = z
   .trim()
   .min(1, "Category is required")
   .max(50, "Category must be at most 50 characters");
+const subcategoryField = z
+  .string()
+  .trim()
+  .max(50, "Subcategory must be at most 50 characters");
 const merchantField = z.string().trim().max(100, "Merchant must be at most 100 characters");
 const descriptionField = z.string().trim().max(300, "Description must be at most 300 characters");
 const dateField = z.coerce.date({ error: "Invalid date" });
@@ -52,12 +56,31 @@ const aiSourceTextField = z.string().trim().max(300);
 export const expenseSchema = z.object({
   amount: amountField,
   category: categoryField,
+  subcategory: subcategoryField.optional().default(""),
   merchant: merchantField.default(""),
   description: descriptionField.default(""),
   date: dateField,
   paymentMethod: paymentMethodField.default("Other"),
   createdBy: createdByField.default("manual"),
   aiSourceText: aiSourceTextField.optional(),
+}).superRefine((expense, ctx) => {
+  if (expense.subcategory) {
+    if (expense.category.toLowerCase() !== "transport") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["subcategory"],
+        message: "Subcategory is only valid for the Transport category.",
+      });
+    } else if (!TRANSPORT_SUBCATEGORIES.some(
+      (item) => item.toLowerCase() === expense.subcategory.toLowerCase()
+    )) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["subcategory"],
+        message: `Subcategory must be one of: ${TRANSPORT_SUBCATEGORIES.join(", ")}`,
+      });
+    }
+  }
 });
 
 // Built WITHOUT defaults so a partial update never overwrites untouched fields.
@@ -65,6 +88,7 @@ export const expenseUpdateSchema = z
   .object({
     amount: amountField,
     category: categoryField,
+    subcategory: subcategoryField,
     merchant: merchantField,
     description: descriptionField,
     date: dateField,
@@ -97,6 +121,7 @@ export const parseTextInputSchema = z.object({
 export const aiExpenseOutputSchema = z.object({
   amount: z.coerce.number().positive(),
   category: z.enum(CATEGORY_SUGGESTIONS).catch("Other"),
+  subcategory: z.enum(TRANSPORT_SUBCATEGORIES).optional().catch("").default(""),
   merchant: z.string().trim().max(100).optional().default(""),
   description: z.string().trim().max(300).optional().default(""),
   date: z.coerce.date(),

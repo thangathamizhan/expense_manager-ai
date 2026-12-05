@@ -5,6 +5,7 @@ import { createSmartExpense } from "../api/ai";
 import ExpenseForm from "../components/ExpenseForm";
 import { Button, Card, Field, Notice, PageHeading } from "../components/ui";
 import { errorMessage, formatDate, formatRupees } from "../utils/format";
+import { getAiRateLimitMessage, getRetryAfterSeconds, useAiCooldown } from "../utils/rateLimit";
 
 export default function SmartAdd() {
   const navigate = useNavigate();
@@ -14,6 +15,7 @@ export default function SmartAdd() {
   const [formKey, setFormKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const { remainingSeconds, startCooldown } = useAiCooldown();
 
   const parseText = async (event) => {
     event.preventDefault();
@@ -25,7 +27,10 @@ export default function SmartAdd() {
       setSourceText(text);
       setFormKey((current) => current + 1);
     } catch (requestError) {
-      setError(requestError.response?.status === 503
+      if (requestError.response?.status === 429) {
+        startCooldown(getRetryAfterSeconds(requestError));
+        setError(getAiRateLimitMessage(requestError));
+      } else setError(requestError.response?.status === 503
         ? "The AI service is temporarily unavailable. Please try again shortly."
         : errorMessage(requestError, "Could not understand this expense. Please try another description."));
     } finally {
@@ -42,7 +47,7 @@ export default function SmartAdd() {
           <div className="mb-5 flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-100 text-violet-600"><WandSparkles className="h-5 w-5" /></div><div><h2 className="font-bold text-slate-900">Describe your purchase</h2><p className="mt-1 text-xs text-slate-500">The AI will extract the key details.</p></div></div>
           <form onSubmit={parseText} className="space-y-4">
             <Field label="Expense description" as="textarea" maxLength="300" required minLength="3" value={text} onChange={(event) => setText(event.target.value)} placeholder="e.g. Spent 500 on lunch yesterday at Haldiram" hint={`${text.length}/300 characters`} />
-            <Button type="submit" disabled={loading || text.trim().length < 3}>{loading ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />Thinking…</> : <><Sparkles className="h-4 w-4" />Extract details <ArrowRight className="h-4 w-4" /></>}</Button>
+            <Button type="submit" disabled={loading || remainingSeconds > 0 || text.trim().length < 3}>{loading ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />Thinking…</> : remainingSeconds > 0 ? <>Try again in {remainingSeconds}s</> : <><Sparkles className="h-4 w-4" />Extract details <ArrowRight className="h-4 w-4" /></>}</Button>
             {loading && <p role="status" className="text-sm text-slate-500">AI is processing your expense. This may take a few seconds.</p>}
           </form>
           <div className="mt-6 rounded-xl border border-indigo-100 bg-indigo-50/70 p-4"><p className="text-xs font-semibold text-indigo-900">Try a natural description</p><p className="mt-1.5 text-xs leading-5 text-indigo-800/75">“Paid ₹1,250 for groceries at Nature’s Basket this morning”</p></div>

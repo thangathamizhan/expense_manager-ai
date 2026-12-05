@@ -7,6 +7,7 @@ import { Button, Field, Notice } from "./ui";
 const blank = {
   amount: "",
   category: "Other",
+  subcategory: "",
   merchant: "",
   description: "",
   date: dateInputValue(),
@@ -19,24 +20,37 @@ export default function ExpenseForm({ initialValues, expenseId, onSaved, submitL
   const [categories, setCategories] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [error, setError] = useState("");
+  const [categoriesError, setCategoriesError] = useState("");
+  const [paymentMethodsError, setPaymentMethodsError] = useState("");
   const [errorTone, setErrorTone] = useState("error");
   const [futureDateAttempted, setFutureDateAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getCategories(), getPaymentMethods()]).then(([categoryResponse, paymentResponse]) => {
-      if (!active) return;
-      setCategories(Array.isArray(categoryResponse.data.data) ? categoryResponse.data.data : []);
-      setPaymentMethods(Array.isArray(paymentResponse.data.data) ? paymentResponse.data.data : []);
-    }).catch((requestError) => {
-      if (active) setError(errorMessage(requestError, "Could not load expense form options."));
-    });
+    getCategories()
+      .then(({ data }) => {
+        if (active) setCategories(Array.isArray(data.data) ? data.data : []);
+      })
+      .catch((requestError) => {
+        if (active) setCategoriesError(errorMessage(requestError, "Could not load categories."));
+      });
+    getPaymentMethods()
+      .then(({ data }) => {
+        if (active) setPaymentMethods(Array.isArray(data.data) ? data.data : []);
+      })
+      .catch((requestError) => {
+        if (active) setPaymentMethodsError(errorMessage(requestError, "Could not load payment methods."));
+      });
     return () => { active = false; };
   }, []);
 
   const change = (event) => {
     const { name, value } = event.target;
+    if (name === "category" && value !== "Transport") {
+      setValues((current) => ({ ...current, category: value, subcategory: "" }));
+      return;
+    }
     if (name === "date") {
       if (value > todayDateValue()) {
         setFutureDateAttempted(true);
@@ -103,9 +117,19 @@ export default function ExpenseForm({ initialValues, expenseId, onSaved, submitL
         <Field label="Amount (₹)" name="amount" type="number" min="0.01" step="0.01" required value={values.amount} onChange={change} placeholder="0.00" />
         <Field label="Category" name="category" list="expense-category-options" maxLength="50" required value={values.category} onChange={change} placeholder="e.g. Food" />
         <datalist id="expense-category-options">{categories.map((category) => <option key={category} value={category} />)}</datalist>
+        {categoriesError && <p className="mt-1 text-xs text-rose-600">{categoriesError}</p>}
+        {values.category === "Transport" && (
+          <label className="block">
+            <span className="mb-2 block text-sm font-semibold text-slate-700">Subcategory</span>
+            <select name="subcategory" value={values.subcategory || ""} onChange={change} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100">
+              <option value="">Select subcategory</option>
+              {["Petrol", "Public Transport", "Taxi / Cab", "Vehicle Maintenance", "Other Transport"].map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+        )}
         <Field label="Merchant" name="merchant" maxLength="100" value={values.merchant} onChange={change} placeholder="e.g. Haldiram" />
         <Field label="Date" name="date" type="date" max={todayDateValue()} required value={values.date} onChange={change} onInvalid={rejectFutureDate} />
-        <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-700">Payment method</span><select name="paymentMethod" value={values.paymentMethod || ""} onChange={change} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"><option value="">Select payment method</option>{paymentMethods.map((method) => <option key={method} value={method}>{method}</option>)}</select></label>
+        <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-700">Payment method</span><select name="paymentMethod" value={values.paymentMethod || ""} onChange={change} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"><option value="">Select payment method</option>{paymentMethods.map((method) => <option key={method} value={method}>{method}</option>)}</select>{paymentMethodsError && <p className="mt-1 text-xs text-rose-600">{paymentMethodsError}</p>}</label>
         <Field label="Description" name="description" as="textarea" maxLength="300" value={values.description} onChange={change} placeholder="Add a note about this expense" className="sm:col-span-2" />
       </div>
       <div className="flex flex-wrap gap-3"><Button type="submit" disabled={saving}>{saving ? "Saving…" : submitLabel}</Button><Button type="button" variant="secondary" onClick={() => navigate("/expenses")} disabled={saving}>Cancel</Button></div>

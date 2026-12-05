@@ -1,14 +1,15 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import AppLayout from "./layout/AppLayout";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
-import Dashboard from "./pages/Dashboard";
-import ExpensesPage from "./pages/ExpensesPage";
-import ExpenseEditor from "./pages/ExpenseEditor";
-import SmartAdd from "./pages/SmartAdd";
-import Insights from "./pages/Insights";
-import AskExpenses from "./pages/AskExpenses";
-import Profile from "./pages/Profile";
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const ExpensesPage = lazy(() => import("./pages/ExpensesPage"));
+const ExpenseEditor = lazy(() => import("./pages/ExpenseEditor"));
+const SmartAdd = lazy(() => import("./pages/SmartAdd"));
+const Insights = lazy(() => import("./pages/Insights"));
+const AskExpenses = lazy(() => import("./pages/AskExpenses"));
+const Profile = lazy(() => import("./pages/Profile"));
 
 function ProtectedRoutes() {
   const { token, loading } = useAuth();
@@ -28,6 +29,7 @@ function PublicOnly({ children }) {
 
 function AppRoutes() {
   return (
+    <Suspense fallback={<div className="grid min-h-screen place-items-center text-sm text-slate-500">Loading your workspace…</div>}>
     <Routes>
       <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
       <Route path="/register" element={<PublicOnly><RegisterPage /></PublicOnly>} />
@@ -43,6 +45,7 @@ function AppRoutes() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }
 

@@ -1,6 +1,7 @@
 
 import { getMonthlySpendingData } from "../services/spendingAnalyticsService.js";
 import { generateSpendingInsights } from "../services/aiService.js";
+import { isRetryableError } from "../utils/aiRetry.js";
 
 export const getSpendingInsights = async (req, res) => {
   try {
@@ -26,9 +27,12 @@ export const getSpendingInsights = async (req, res) => {
   } catch (error) {
     console.error("Spending Insights Error:", error);
 
-    return res.status(500).json({
+    const status = isRetryableError(error) ? 503 : 500;
+    return res.status(status).json({
       success: false,
-      message: "Unable to generate spending insights."
+      message: status === 503
+        ? "AI insights are temporarily unavailable. Please try again shortly."
+        : "Unable to generate spending insights."
     });
   }
 };

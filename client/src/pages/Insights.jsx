@@ -1,21 +1,32 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Lightbulb, Sparkles, Store, Tags, TrendingUp } from "lucide-react";
 import { getSpendingInsights } from "../api/ai";
 import { Amount, Card, EmptyState, InsightsSkeleton, Notice, PageHeading } from "../components/ui";
 import { errorMessage } from "../utils/format";
+import { getAiRateLimitMessage, getRetryAfterSeconds, useAiCooldown } from "../utils/rateLimit";
 
 export default function Insights() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { remainingSeconds, startCooldown } = useAiCooldown();
+
+  const handleInsightsError = useCallback((requestError, fallback) => {
+    if (requestError.response?.status === 429) {
+      startCooldown(getRetryAfterSeconds(requestError));
+      setError(getAiRateLimitMessage(requestError));
+    } else {
+      setError(errorMessage(requestError, fallback));
+    }
+  }, [startCooldown]);
 
   useEffect(() => {
     let active = true;
     getSpendingInsights().then(({ data: response }) => { if (active) setData(response.data); })
-      .catch((requestError) => { if (active) setError(errorMessage(requestError, "Could not generate spending insights.")); })
+      .catch((requestError) => { if (active) handleInsightsError(requestError, "Could not generate spending insights."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [handleInsightsError]);
 
   const spending = data?.spendingData;
   const insights = data?.insights;
@@ -24,7 +35,7 @@ export default function Insights() {
 
   return (
     <>
-      <PageHeading eyebrow="Personalized with AI" title="Spending insights" description="A data-backed look at your spending patterns, with practical ideas to help you stay intentional." action={<button disabled={loading} onClick={() => { setLoading(true); setError(""); getSpendingInsights().then(({ data: response }) => setData(response.data)).catch((requestError) => setError(errorMessage(requestError))).finally(() => setLoading(false)); }} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"><Sparkles className={`h-4 w-4 text-indigo-600 ${loading ? "animate-spin" : ""}`} />{loading ? "Refreshing…" : "Refresh analysis"}</button>} />
+      <PageHeading eyebrow="Personalized with AI" title="Spending insights" description="A data-backed look at your spending patterns, with practical ideas to help you stay intentional." action={<button disabled={loading || remainingSeconds > 0} onClick={() => { setLoading(true); setError(""); getSpendingInsights().then(({ data: response }) => setData(response.data)).catch((requestError) => handleInsightsError(requestError, "Could not generate spending insights.")).finally(() => setLoading(false)); }} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"><Sparkles className={`h-4 w-4 text-indigo-600 ${loading ? "animate-spin" : ""}`} />{loading ? "Refreshing…" : remainingSeconds > 0 ? `Try again in ${remainingSeconds}s` : "Refresh analysis"}</button>} />
       {error && <div className="mb-5"><Notice>{error}</Notice></div>}
       {spending && insights ? <>
         <div className="grid gap-4 md:grid-cols-2">

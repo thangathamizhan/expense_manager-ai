@@ -10,7 +10,7 @@ const INITIAL_FILTERS = { search: "", category: "", from: "", to: "" };
 function ExpenseDetails({ expense }) {
   const fields = [
     ["Amount", formatRupees(expense.amount)],
-    ["Category", expense.category],
+    ["Category", expense.subcategory ? `${expense.category} / ${expense.subcategory}` : expense.category],
     ["Merchant", expense.merchant || "—"],
     ["Date", formatDate(expense.date)],
     ["Payment method", expense.paymentMethod || "Other"],
@@ -38,8 +38,12 @@ export default function ExpensesPage() {
   const filterDebounce = useRef(null);
   const requestedFilters = useRef(INITIAL_FILTERS);
   const deleteInProgress = useRef(false);
+  const listController = useRef(null);
 
   const load = useCallback(async (page, nextFilters, showLoading = true) => {
+    listController.current?.abort();
+    const controller = new AbortController();
+    listController.current = controller;
     const currentRequestId = ++requestId.current;
     if (showLoading) {
       setLoading(true);
@@ -48,11 +52,12 @@ export default function ExpensesPage() {
     try {
       const params = { page, limit: pagination.limit };
       Object.entries(nextFilters).forEach(([key, value]) => { if (value) params[key] = value; });
-      const response = await getExpenses(params);
+      const response = await getExpenses(params, { signal: controller.signal });
       if (currentRequestId !== requestId.current) return;
       setRecords(response.data.data);
       setPagination(response.data.pagination);
     } catch (requestError) {
+      if (requestError?.code === "ERR_CANCELED") return;
       if (currentRequestId === requestId.current) {
         setError(errorMessage(requestError, "Could not load expenses."));
       }
@@ -63,17 +68,20 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    listController.current = controller;
     const currentRequestId = ++requestId.current;
     getCategories()
       .then(({ data }) => { if (active) setCategories(data.data || []); })
       .catch((requestError) => { if (active) setError(errorMessage(requestError, "Could not load category suggestions.")); });
-    getExpenses({ page: 1, limit: 10 })
+    getExpenses({ page: 1, limit: 10 }, { signal: controller.signal })
       .then(({ data }) => {
         if (!active || currentRequestId !== requestId.current) return;
         setRecords(data.data);
         setPagination(data.pagination);
       })
       .catch((requestError) => {
+        if (requestError?.code === "ERR_CANCELED") return;
         if (active && currentRequestId === requestId.current) {
           setError(errorMessage(requestError, "Could not load expenses."));
         }
@@ -84,7 +92,7 @@ export default function ExpensesPage() {
           setInitialLoading(false);
         }
       });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, []);
 
   useEffect(() => {

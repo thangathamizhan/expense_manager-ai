@@ -2,6 +2,10 @@
 import { GoogleGenAI } from "@google/genai";
 import { SMART_ADD_PAYMENT_METHODS } from "../models/expense.js";
 import { generateWithRetry } from "../utils/aiRetry.js";
+import {
+  normalizeExpenseCategory,
+  TRANSPORT_SUBCATEGORIES
+} from "../constants/categories.js";
 
 console.log("Gemini API call started...");
 console.log("Selected model:", process.env.GEMINI_MODEL);
@@ -53,6 +57,10 @@ export const smartAddExpense = async (text) => {
     Categories:
     Food, Transport, Shopping, Bills, Entertainment,
     Healthcare, Education, Travel, Other.
+    Subcategories for Transport:
+    ${TRANSPORT_SUBCATEGORIES.join(", ")}.
+    Fuel, petrol, gasoline, and gas purchases must use
+    category "Transport" and subcategory "Petrol".
 
     User sentence: ${text}
   `;
@@ -67,6 +75,10 @@ export const smartAddExpense = async (text) => {
         properties: {
           amount: { type: "number" },
           category: { type: "string" },
+          subcategory: {
+            type: ["string", "null"],
+            enum: [...TRANSPORT_SUBCATEGORIES, null]
+          },
           merchant: { type: "string" },
           date: { type: "string" },
           description: { type: "string" },
@@ -78,6 +90,7 @@ export const smartAddExpense = async (text) => {
         required: [
           "amount",
           "category",
+          "subcategory",
           "merchant",
           "date",
           "description",
@@ -91,8 +104,17 @@ export const smartAddExpense = async (text) => {
   console.log("Gemini API call completed");
 
   const expenseDetails = JSON.parse(response.text);
+  const lowerText = String(text || "").trim().toLowerCase();
+  const mentionsFuel = /\b(petrol|fuel|gasoline|diesel|gas station)\b/.test(lowerText);
+  const normalized = mentionsFuel
+    ? { category: "Transport", subcategory: "Petrol" }
+    : normalizeExpenseCategory(
+        expenseDetails.category,
+        expenseDetails.subcategory
+      );
   return {
     ...expenseDetails,
+    ...normalized,
     paymentMethod: SMART_ADD_PAYMENT_METHODS.includes(expenseDetails.paymentMethod)
       ? expenseDetails.paymentMethod
       : null
@@ -175,13 +197,34 @@ export const generateSpendingInsights = async (spendingData) => {
 // Feature 3: Understand Expense Question
 export const understandExpenseQuestion = async (question) => {
   const prompt = `
-    You are an assistant that understands questions about personal expenses.
+    You are an assistant that classifies questions for a personal finance app.
 
-    Analyse the user's question and identify what information they need.
+    Classify the user's question into exactly one category:
+
+    1. expense_data:
+       The answer requires the user's actual saved expense records.
+       Examples: total or category spending, merchants, transaction lists,
+       expense counts, and comparisons based on recorded expenses.
+
+    2. general_finance:
+       General personal-finance education or advice that does not require
+       the user's saved expense records. This includes saving tips, budgeting,
+       managing salary, emergency funds, the 50/30/20 rule, reducing expenses,
+       grocery-saving ideas, avoiding impulse purchases, and spending habits.
+       Do NOT classify these as unsupported just because the user has not
+       provided expense data.
+
+    3. unsupported:
+       The question is unrelated to personal finance or expense management,
+       such as general trivia, weather, unrelated jokes, or unrelated science.
+
+    If the user explicitly asks for advice based on their recorded expenses,
+    classify as expense_data. If they ask for general advice, classify as
+    general_finance and do not imply that you know their personal records.
 
     User question: "${question}"
 
-    Supported intents:
+    Existing expense-data intents:
 
     1. total_spending:
        User wants total spending across expenses.
@@ -213,6 +256,11 @@ export const understandExpenseQuestion = async (question) => {
     7. expense_list:
        User wants to see matching expense records.
 
+    8. latest_transaction:
+       User wants to know the last or latest matching transaction.
+       Examples: "When did I last spend money on petrol?",
+       "What was my latest taxi expense?"
+
     Supported periods:
     - today
     - this_week
@@ -221,8 +269,10 @@ export const understandExpenseQuestion = async (question) => {
     - this_year
     - all_time
 
-    Rules:
-    - Identify the most suitable intent.
+    Classification and intent rules:
+    - For expense_data, choose the most suitable existing expense-data intent.
+    - For general_finance, set intent to general_finance.
+    - For unsupported, set intent to unsupported.
     - For category-wise reports or highest-category questions,
       always use category_breakdown.
     - Do not use total_spending for a category-breakdown question.
@@ -231,10 +281,20 @@ export const understandExpenseQuestion = async (question) => {
     - Extract category only when the user asks about one
       particular category.
     - Extract merchant if mentioned.
+    - Extract subcategory only for a clearly identified Transport subcategory
+      (Petrol, Public Transport, Taxi / Cab, Vehicle Maintenance,
+      Other Transport).
+    - Treat petrol, fuel, gasoline, and gas purchases as subcategory
+      "Petrol" with category "Transport", not as merchant names.
+    - For latest matching-record questions, use intent latest_transaction.
+    - Use category "Transport" and subcategory "Petrol" for petrol/fuel
+      questions unless the existing response format requires a merchant filter.
     - Identify the requested time period.
     - If no time period is mentioned, use all_time.
     - Do not invent category or merchant values.
-    - If unrelated to expenses, use unsupported.
+    - Extract category or merchant only when explicitly mentioned.
+    - For general_finance and unsupported, use null category and merchant
+      and all_time period.
     - Return only structured JSON.
   `;
 
@@ -247,6 +307,10 @@ export const understandExpenseQuestion = async (question) => {
       responseJsonSchema: {
         type: "object",
         properties: {
+          classification: {
+            type: "string",
+            enum: ["expense_data", "general_finance", "unsupported"]
+          },
           intent: {
             type: "string",
             enum: [
@@ -257,11 +321,17 @@ export const understandExpenseQuestion = async (question) => {
               "top_merchants",
               "expense_count",
               "expense_list",
+              "latest_transaction",
+              "general_finance",
               "unsupported"
             ]
           },
           category: {
             type: ["string", "null"]
+          },
+          subcategory: {
+            type: ["string", "null"],
+            enum: [...TRANSPORT_SUBCATEGORIES, null]
           },
           merchant: {
             type: ["string", "null"]
@@ -279,8 +349,10 @@ export const understandExpenseQuestion = async (question) => {
           }
         },
         required: [
+          "classification",
           "intent",
           "category",
+          "subcategory",
           "merchant",
           "period"
         ]
@@ -292,6 +364,51 @@ export const understandExpenseQuestion = async (question) => {
 
 
   return JSON.parse(response.text);
+};
+
+export const generateGeneralFinanceAnswer = async (question) => {
+  const prompt = `
+    You are a friendly, beginner-friendly personal finance guide.
+
+    Answer the user's general personal-finance question directly and
+    practically. Use clear language and concrete actions where useful.
+    Use a few relevant emojis naturally, without overdoing them.
+
+    Do not claim to know the user's income, savings, transactions, or expense
+    history. Do not present generic advice as personalized analysis. Avoid
+    guarantees and do not invent facts about the user.
+
+    User question: "${question}"
+
+    Return one conversational answer as JSON matching the requested schema.
+  `;
+
+  const response = await generateWithRetry(() => ai.models.generateContent({
+    model: process.env.GEMINI_MODEL,
+    contents: prompt,
+    config: {
+      responseMimeType: "application/json",
+      responseJsonSchema: {
+        type: "object",
+        properties: {
+          answer: { type: "string" },
+        },
+        required: ["answer"],
+      },
+    },
+  }), "General Finance Guidance");
+
+  const parsed = JSON.parse(response.text);
+  if (
+    !parsed ||
+    typeof parsed.answer !== "string" ||
+    !parsed.answer.trim() ||
+    parsed.answer.length > 5000
+  ) {
+    throw new Error("Gemini returned an invalid personal-finance answer.");
+  }
+
+  return parsed.answer.trim();
 };
 
 

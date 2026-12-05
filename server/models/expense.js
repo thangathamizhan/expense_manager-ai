@@ -34,6 +34,12 @@ const expenseSchema = new mongoose.Schema(
       maxlength: [50, "Category must be at most 50 characters"],
       default: DEFAULT_CATEGORY,
     },
+    subcategory: {
+      type: String,
+      trim: true,
+      maxlength: [50, "Subcategory must be at most 50 characters"],
+      default: "",
+    },
     merchant: { type: String, trim: true, maxlength: 100, default: "" },
     description: { type: String, trim: true, maxlength: 300, default: "" },
     date: { type: Date, required: true, default: Date.now },

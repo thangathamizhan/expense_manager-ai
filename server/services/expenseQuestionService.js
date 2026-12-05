@@ -2,6 +2,83 @@
 import mongoose from "mongoose";
 import Expense from "../models/expense.js";
 
+const escapeRegex = (value) =>
+  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const FUEL_KEYWORDS = ["petrol", "fuel", "gasoline", "diesel", "gas station"];
+
+export const isFuelCategory = (filters) => {
+  const category = String(filters.category || "").trim().toLowerCase();
+  const subcategory = String(filters.subcategory || "").trim().toLowerCase();
+  return (
+    subcategory === "petrol" ||
+    ["petrol", "fuel", "gasoline"].includes(category)
+  );
+};
+
+const exactRegex = (value) => ({
+  $regex: `^${escapeRegex(value)}$`,
+  $options: "i"
+});
+
+export const buildFilterMatch = (filters) => {
+  const match = {};
+
+  if (filters.merchant) {
+    match.merchant = exactRegex(filters.merchant);
+  }
+
+  if (isFuelCategory(filters)) {
+    const fuelDescriptions = FUEL_KEYWORDS.map(
+      (keyword) => ({
+        description: {
+          $regex: escapeRegex(keyword),
+          $options: "i"
+        }
+      })
+    );
+    match.$and = [
+      {
+        $or: [
+          {
+            category: exactRegex("Transport"),
+            subcategory: exactRegex("Petrol")
+          },
+          { category: exactRegex("Petrol") },
+          ...fuelDescriptions
+        ]
+      }
+    ];
+  } else if (filters.subcategory) {
+    match.$and = [
+      {
+        $or: [
+          {
+            category: exactRegex("Transport"),
+            subcategory: exactRegex(filters.subcategory)
+          },
+          { category: exactRegex(filters.subcategory) }
+        ]
+      }
+    ];
+  } else if (
+    filters.category &&
+    filters.intent !== "category_breakdown"
+  ) {
+    const categoryLower = filters.category.trim().toLowerCase();
+    if (categoryLower === "transport") {
+      match.category = {
+        $regex: "^(Transport|Taxi|Cab|Taxi / Cab|Public Transport|Vehicle Maintenance|Other Transport)$",
+        $options: "i"
+      };
+    } else {
+      match.category = exactRegex(filters.category);
+    }
+  }
+
+  return match;
+};
+
 // Calculate the date range based on the requested period
 const getDateRange = (period) => {
   const now = new Date();
@@ -84,32 +161,7 @@ export const getExpenseAnswerData = async (userId, filters) => {
   const match = {
     userId: new mongoose.Types.ObjectId(userId)
   };
-
-  // Apply category filter unless all categories are requested
-  if (filters.category && filters.intent !== "category_breakdown") {
-    const escapedCategory = filters.category.replace(
-      /[.*+?^${}()|[\]\\]/g,
-      "\\$&"
-    );
-
-    match.category = {
-      $regex: `^${escapedCategory}$`,
-      $options: "i"
-    };
-  }
-
-  // Apply merchant filter
-  if (filters.merchant) {
-    const escapedMerchant = filters.merchant.replace(
-      /[.*+?^${}()|[\]\\]/g,
-      "\\$&"
-    );
-
-    match.merchant = {
-      $regex: `^${escapedMerchant}$`,
-      $options: "i"
-    };
-  }
+  Object.assign(match, buildFilterMatch(filters));
 
   // Apply date filter
   const dateRange = getDateRange(filters.period);
@@ -237,10 +289,22 @@ export const getExpenseAnswerData = async (userId, filters) => {
   // Return matching expense records
   if (filters.intent === "expense_list") {
     return await Expense.find(match)
-      .select("amount category merchant description date paymentMethod")
-      .sort({ date: -1 })
+      .select("amount category subcategory merchant description date paymentMethod")
+      .sort({ date: -1, createdAt: -1, _id: -1 })
       .limit(20)
       .lean();
+  }
+
+  // Find the latest matching transaction in MongoDB.
+  if (filters.intent === "latest_transaction") {
+    const transaction = await Expense.findOne(match)
+      .select("amount category subcategory merchant description date paymentMethod")
+      .sort({ date: -1, createdAt: -1, _id: -1 })
+      .lean();
+
+    return transaction
+      ? { transaction, count: 1 }
+      : { transaction: null, count: 0 };
   }
 
   return {
